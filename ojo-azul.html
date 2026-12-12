@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ojo ASCII Interactivo</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background-color: #050a14;
+      font-family: 'Courier New', Courier, monospace;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    #ojo {
+      font-size: clamp(6px, 1.4vw, 10px);
+      line-height: 0.78;
+      letter-spacing: 0.5px;
+      text-align: center;
+      cursor: pointer;
+      color: #38bdf8;
+      text-shadow: 
+        0 0 4px rgba(56, 189, 248, 0.5),
+        0 0 12px rgba(2, 132, 199, 0.4);
+      transition: transform 0.2s ease, text-shadow 0.3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #ojo:hover {
+      text-shadow: 
+        0 0 6px #7dd3fc,
+        0 0 18px #0284c7,
+        0 0 30px #0369a1;
+    }
+
+    #mensaje {
+      margin-top: 28px;
+      font-size: clamp(22px, 4vw, 32px);
+      font-weight: bold;
+      letter-spacing: 3px;
+      color: #ff66b2;
+      text-shadow: 
+        0 0 8px #ff1a8c,
+        0 0 20px #ff0066,
+        0 0 40px #ff66b2;
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      pointer-events: none;
+    }
+
+    #mensaje.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .indicacion {
+      position: absolute;
+      bottom: 22px;
+      color: #3b5978;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <pre id="ojo"></pre>
+  <div id="mensaje">i love you</div>
+  <div class="indicacion">Toca o haz clic en el ojo</div>
+
+  <script>
+    const ojoElemento = document.getElementById('ojo');
+    const mensajeElemento = document.getElementById('mensaje');
+    let animando = false;
+
+    // Genera cada fotograma del ojo según su nivel de apertura (1 = abierto, 0 = cerrado)
+    function dibujarOjo(apertura) {
+      const ancho = 86;
+      const alto = 46;
+      const caracteres = " .:-=+*#%@";
+      let resultado = "";
+
+      for (let y = 0; y < alto; y++) {
+        let linea = "";
+        for (let x = 0; x < ancho; x++) {
+          // Coordenadas normalizadas
+          const nx = (x - ancho / 2) / (ancho * 0.44);
+          const ny = (y - alto / 2) / (alto * 0.45);
+          let intensidad = 0.08; // Textura suave de la piel
+
+          // 1. CEJA ARQUEADA (parte superior, tal como en la foto)
+          const curvaCeja = -0.68 + Math.pow(nx * 0.9, 2) * 0.25 - nx * 0.08;
+          const distCeja = Math.abs(ny - curvaCeja);
+          if (nx > -0.78 && nx < 0.72 && distCeja < 0.14) {
+            const vello = Math.abs(Math.sin(x * 1.4 + y * 0.6));
+            intensidad = 0.45 + (1 - distCeja / 0.14) * 0.45 * vello;
+          }
+
+          // 2. PLIEGUE DEL PÁRPADO SUPERIOR Y OJERA SUAVE
+          const centroOjoY = 0.08;
+          const dyOjo = ny - centroOjoY;
+          const dxOjo = nx + 0.03;
+
+          // Contorno almendrado del ojo (inclinado ligeramente hacia el lagrimal derecho)
+          if (Math.abs(dxOjo) < 0.62) {
+            const arcoAncho = Math.cos((dxOjo / 0.62) * (Math.PI / 2));
+            
+            // Bordes superior e inferior del párpado según la apertura actual
+            const limiteSuperior = -0.24 * arcoAncho * apertura;
+            const limiteInferior = 0.21 * arcoAncho * apertura;
+
+            // Pliegue superior fijo del párpado
+            const pliegueSup = -0.28 * arcoAncho - 0.03;
+            if (Math.abs(dyOjo - pliegueSup) < 0.025) {
+              intensidad = Math.max(intensidad, 0.45);
+            }
+
+            // Pestañas y línea del párpado superior
+            if (Math.abs(dyOjo - limiteSuperior) < 0.035) {
+              intensidad = 0.95;
+            }
+            // Línea del párpado inferior
+            else if (Math.abs(dyOjo - limiteInferior) < 0.025) {
+              intensidad = 0.55;
+            }
+            // INTERIOR DEL OJO (cuando está abierto o semiabierto)
+            else if (dyOjo > limiteSuperior && dyOjo < limiteInferior && apertura > 0.08) {
+              // Distancia radial para el iris (ajustando proporción vertical de caracteres)
+              const distIris = Math.sqrt(Math.pow(dxOjo * 1.15, 2) + Math.pow(dyOjo * 1.35, 2));
+
+              // Reflejo blanco/brillante de luz en el ojo (como en tu foto)
+              const distReflejo1 = Math.sqrt(Math.pow(dxOjo + 0.07, 2) + Math.pow(dyOjo + 0.04, 2));
+              const distReflejo2 = Math.sqrt(Math.pow(dxOjo + 0.05, 2) + Math.pow(dyOjo - 0.09, 2));
+
+              if (distReflejo1 < 0.035 || distReflejo2 < 0.02) {
+                intensidad = 1.0; // Destello máximo
+              } else if (distIris < 0.11) {
+                intensidad = 0.88; // Pupila oscura intensa
+              } else if (distIris < 0.24) {
+                // Iris con textura radial
+                const fibras = Math.sin(Math.atan2(dyOjo, dxOjo) * 18) * 0.08;
+                intensidad = 0.72 + fibras;
+              } else {
+                // Esclerótica (parte blanca del ojo con sombreado suave en los bordes)
+                intensidad = 0.24 + Math.abs(dxOjo) * 0.15;
+              }
+            }
+          }
+
+          // Convertir intensidad a carácter ASCII
+          intensidad = Math.max(0.05, Math.min(0.99, intensidad));
+          const indice = Math.floor(intensidad * (caracteres.length - 1));
+          linea += caracteres[indice];
+        }
+        resultado += linea + "\n";
+      }
+      return resultado;
+    }
+
+    // Dibujar el ojo abierto inicialmente
+    ojoElemento.textContent = dibujarOjo(1);
+
+    // Secuencia de parpadeo fluido al hacer clic o tocar
+    function parpadear() {
+      if (animando) return;
+      animando = true;
+
+      // Muestra el mensaje rosado "i love you"
+      mensajeElemento.classList.add('visible');
+
+      // Fotogramas de cierre y apertura natural (de 1 -> 0 -> 1)
+      const fotogramas = [0.85, 0.6, 0.3, 0.05, 0.0, 0.05, 0.35, 0.7, 0.9, 1];
+      let paso = 0;
+
+      const intervalo = setInterval(() => {
+        ojoElemento.textContent = dibujarOjo(fotogramas[paso]);
+        paso++;
+
+        if (paso >= fotogramas.length) {
+          clearInterval(intervalo);
+          animando = false;
+        }
+      }, 28); // Velocidad rápida y natural de un parpadeo real
+    }
+
+    ojoElemento.addEventListener('click', parpadear);
+  </script>
+
+</body>
+</html>

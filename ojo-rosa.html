@@ -1,0 +1,215 @@
+html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ojo Rosado ASCII Interactivo</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background-color: #12050b;
+      font-family: 'Courier New', Courier, monospace;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    #ojo {
+      font-size: clamp(6px, 1.4vw, 10px);
+      line-height: 0.78;
+      letter-spacing: 0.5px;
+      text-align: center;
+      cursor: pointer;
+      color: #ff66b2;
+      text-shadow: 
+        0 0 4px rgba(255, 102, 178, 0.5),
+        0 0 12px rgba(255, 26, 140, 0.4);
+      transition: transform 0.2s ease, text-shadow 0.3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #ojo:hover {
+      text-shadow: 
+        0 0 6px #ff99cc,
+        0 0 18px #ff1a8c,
+        0 0 32px #cc0066;
+    }
+
+    #mensaje {
+      margin-top: 28px;
+      font-size: clamp(22px, 4vw, 32px);
+      font-weight: bold;
+      letter-spacing: 3px;
+      color: #38bdf8;
+      text-shadow: 
+        0 0 8px #0284c7,
+        0 0 20px #0ea5e9,
+        0 0 40px #7dd3fc;
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      pointer-events: none;
+    }
+
+    #mensaje.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .indicacion {
+      position: absolute;
+      bottom: 22px;
+      color: #783b59;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <pre id="ojo"></pre>
+  <div id="mensaje">I love you</div>
+  <div class="indicacion">Toca o haz clic en el ojo</div>
+
+  <script>
+    const ojoElemento = document.getElementById('ojo');
+    const mensajeElemento = document.getElementById('mensaje');
+    let animando = false;
+
+    function dibujarOjo(apertura) {
+      const ancho = 88;
+      const alto = 50;
+      const caracteres = " .:-=+*#%@";
+      let resultado = "";
+
+      for (let y = 0; y < alto; y++) {
+        let linea = "";
+        for (let x = 0; x < ancho; x++) {
+          const nx = (x - ancho / 2) / (ancho * 0.44);
+          const ny = (y - alto / 2) / (alto * 0.45);
+          let intensidad = 0.08; // Textura base suave
+
+          // 1. MECHONES DE CABELLO EN EL BORDE IZQUIERDO (como en la foto)
+          if (nx < -0.76 + Math.sin(ny * 4) * 0.06) {
+            const hebra = Math.abs(Math.sin(x * 1.8 + ny * 6));
+            intensidad = 0.55 + hebra * 0.35;
+          }
+
+          // 2. CEJA POBLADA Y ARQUEADA CON PELITOS DEFINIDOS
+          const curvaCeja = -0.52 + Math.pow((nx - 0.05) * 0.85, 2) * 0.38 - nx * 0.04;
+          const distCeja = Math.abs(ny - curvaCeja);
+          const grosorCeja = nx < 0 ? 0.14 : 0.16 * (1 - Math.max(0, nx - 0.4) * 0.8);
+
+          if (nx > -0.68 && nx < 0.82 && distCeja < grosorCeja) {
+            const peloCeja = Math.abs(Math.sin((x * 1.3) + (y * 1.1) + Math.sin(nx * 5)));
+            intensidad = Math.max(intensidad, 0.45 + (1 - distCeja / grosorCeja) * 0.5 * peloCeja);
+          }
+
+          // 3. OJO ALMENDRADO CON PESTAÑAS LARGAS
+          const centroOjoY = 0.14;
+          const dyOjo = ny - centroOjoY;
+          const dxOjo = nx - 0.02;
+
+          if (Math.abs(dxOjo) < 0.58) {
+            const arcoAncho = Math.cos((dxOjo / 0.58) * (Math.PI / 2));
+            const limiteSuperior = -0.22 * arcoAncho * apertura;
+            const limiteInferior = 0.20 * arcoAncho * apertura;
+
+            // Pliegue marcado del párpado superior
+            const pliegueSup = -0.28 * arcoAncho - 0.03;
+            if (Math.abs(dyOjo - pliegueSup) < 0.022) {
+              intensidad = Math.max(intensidad, 0.48);
+            }
+
+            // PESTAÑAS SUPERIORES LARGAS Y CURVADAS (hacia arriba y ligeramente a la izquierda)
+            const zonaPestanaSup = dyOjo < limiteSuperior && dyOjo > limiteSuperior - (0.24 * arcoAncho);
+            if (zonaPestanaSup && Math.abs(dxOjo) < 0.52) {
+              const curvatura = dxOjo + (limiteSuperior - dyOjo) * 0.45;
+              const frecuenciaPestana = Math.sin(curvatura * 52 + Math.sin(curvatura * 14) * 1.5);
+              if (frecuenciaPestana > 0.55) {
+                intensidad = Math.max(intensidad, 0.88);
+              }
+            }
+
+            // PESTAÑAS INFERIORES FINAS
+            const zonaPestanaInf = dyOjo > limiteInferior && dyOjo < limiteInferior + (0.14 * arcoAncho);
+            if (zonaPestanaInf && Math.abs(dxOjo) < 0.46) {
+              const curvaturaInf = dxOjo - (dyOjo - limiteInferior) * 0.35;
+              const frecuenciaInf = Math.sin(curvaturaInf * 48);
+              if (frecuenciaInf > 0.68) {
+                intensidad = Math.max(intensidad, 0.68);
+              }
+            }
+
+            // Línea del párpado superior e inferior
+            if (Math.abs(dyOjo - limiteSuperior) < 0.032) {
+              intensidad = 0.96;
+            } else if (Math.abs(dyOjo - limiteInferior) < 0.024) {
+              intensidad = 0.62;
+            }
+            // INTERIOR DEL OJO (cuando está abierto)
+            else if (dyOjo > limiteSuperior && dyOjo < limiteInferior && apertura > 0.08) {
+              const distIris = Math.sqrt(Math.pow(dxOjo * 1.15, 2) + Math.pow(dyOjo * 1.35, 2));
+
+              // Reflejo blanco/brillante cuadrado/trapezoidal en el centro (como en esta foto)
+              const enReflejoCentral = Math.abs(dxOjo - 0.01) < 0.042 && Math.abs(dyOjo + 0.01) < 0.042;
+
+              if (enReflejoCentral) {
+                intensidad = 1.0; // Reflejo brillante central
+              } else if (distIris < 0.105) {
+                intensidad = 0.92; // Pupila
+              } else if (distIris < 0.245) {
+                // Iris con fibras radiales detalladas
+                const anguloIris = Math.atan2(dyOjo, dxOjo);
+                const fibras = Math.sin(anguloIris * 24) * 0.09 + Math.cos(distIris * 45) * 0.05;
+                intensidad = 0.72 + fibras;
+              } else {
+                // Esclerótica con ligero sombreado en comisuras
+                intensidad = 0.22 + Math.abs(dxOjo) * 0.16;
+              }
+            }
+          }
+
+          intensidad = Math.max(0.05, Math.min(0.99, intensidad));
+          const indice = Math.floor(intensidad * (caracteres.length - 1));
+          linea += caracteres[indice];
+        }
+        resultado += linea + "\n";
+      }
+      return resultado;
+    }
+
+    // Dibujar el ojo abierto inicialmente
+    ojoElemento.textContent = dibujarOjo(1);
+
+    function parpadear() {
+      if (animando) return;
+      animando = true;
+
+      // Muestra el mensaje azul "I love you"
+      mensajeElemento.classList.add('visible');
+
+      const fotogramas = [0.85, 0.55, 0.25, 0.05, 0.0, 0.08, 0.4, 0.75, 0.92, 1];
+      let paso = 0;
+
+      const intervalo = setInterval(() => {
+        ojoElemento.textContent = dibujarOjo(fotogramas[paso]);
+        paso++;
+
+        if (paso >= fotogramas.length) {
+          clearInterval(intervalo);
+          animando = false;
+        }
+      }, 28);
+    }
+
+    ojoElemento.addEventListener('click', parpadear);
+  </script>
+
+</body>
+</html>
